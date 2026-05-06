@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulator Database & SQL</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 32px;
+      background: #f5f5f5;
+      color: #111;
+    }
+
+    h1 {
+      font-size: 48px;
+      margin-bottom: 12px;
+    }
+
+    p {
+      font-size: 18px;
+      margin-bottom: 16px;
+    }
+
+    textarea {
+      width: 100%;
+      max-width: 1000px;
+      height: 160px;
+      font-size: 18px;
+      padding: 12px;
+      border: 2px solid #333;
+      resize: vertical;
+      box-sizing: border-box;
+      background: #fff;
+    }
+
+    .actions {
+      margin-top: 16px;
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      font-size: 18px;
+      padding: 12px 24px;
+      cursor: pointer;
+      border: 1px solid #777;
+      background: #e9e9e9;
+      border-radius: 6px;
+    }
+
+    button:hover {
+      background: #ddd;
+    }
+
+    .box {
+      margin-top: 28px;
+      max-width: 1000px;
+      background: #fff;
+      border: 1px solid #ddd;
+      padding: 18px;
+      border-radius: 8px;
+    }
+
+    h2 {
+      font-size: 28px;
+      margin-top: 0;
+    }
+
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      margin-top: 12px;
+      background: white;
+    }
+
+    th, td {
+      border: 1px solid #333;
+      padding: 10px;
+      text-align: left;
+      font-size: 18px;
+    }
+
+    th {
+      background: #f1f1f1;
+    }
+
+    .message {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 6px;
+      font-size: 16px;
+      white-space: pre-wrap;
+    }
+
+    .success {
+      background: #e8f7e8;
+      color: #166534;
+      border: 1px solid #bbf7d0;
+    }
+
+    .error {
+      background: #fdecec;
+      color: #991b1b;
+      border: 1px solid #fecaca;
+    }
+
+    code {
+      background: #f3f4f6;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    ul {
+      line-height: 1.8;
+      padding-left: 20px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Simulator Database & SQL</h1>
+  <p>Ketik query SQL lalu klik Run</p>
+
+  <textarea id="queryInput">SELECT * FROM pelanggan;</textarea>
+
+  <div class="actions">
+    <button onclick="runQuery()">Run</button>
+    <button onclick="resetData()">Reset Data</button>
+  </div>
+
+  <div id="message"></div>
+
+  <div class="box">
+    <h2>Hasil:</h2>
+    <div id="result"></div>
+  </div>
+
+  <div class="box">
+    <h2>Contoh Query yang Didukung</h2>
+    <ul>
+      <li><code>SELECT * FROM pelanggan;</code></li>
+      <li><code>INSERT INTO pelanggan (id, nama, alamat, email) VALUES ('P0004', 'Dewi', 'Surabaya', 'dewi@gmail.com');</code></li>
+      <li><code>UPDATE pelanggan SET nama='Andi Baru', alamat='Bekasi' WHERE id='P0001';</code></li>
+      <li><code>DELETE FROM pelanggan WHERE id='P0002';</code></li>
+    </ul>
+  </div>
+
+  <script>
+    const defaultData = [
+      { id: 'P0001', nama: 'Andi', alamat: 'Jakarta', email: 'andi@gmail.com' },
+      { id: 'P0002', nama: 'Budi', alamat: 'Bandung', email: 'budi@yahoo.com' },
+      { id: 'P0003', nama: 'Citra', alamat: 'Jakarta', email: 'citra@gmail.com' }
+    ];
+
+    let pelanggan = JSON.parse(JSON.stringify(defaultData));
+
+    function showMessage(text, type = 'success') {
+      const el = document.getElementById('message');
+      el.className = `message ${type}`;
+      el.textContent = text;
+    }
+
+    function clearMessage() {
+      const el = document.getElementById('message');
+      el.className = '';
+      el.textContent = '';
+    }
+
+    function renderTable(data) {
+      const result = document.getElementById('result');
+
+      if (!data.length) {
+        result.innerHTML = '<p>Tidak ada data.</p>';
+        return;
+      }
+
+      let html = `
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Nama</th>
+              <th>Alamat</th>
+              <th>Email</th>
+            </tr>
+          </thead>
+          <tbody>
+      `;
+
+      data.forEach(item => {
+        html += `
+          <tr>
+            <td>${item.id}</td>
+            <td>${item.nama}</td>
+            <td>${item.alamat}</td>
+            <td>${item.email}</td>
+          </tr>
+        `;
+      });
+
+      html += '</tbody></table>';
+      result.innerHTML = html;
+    }
+
+    function resetData() {
+      pelanggan = JSON.parse(JSON.stringify(defaultData));
+      renderTable(pelanggan);
+      showMessage('Data berhasil di-reset ke data awal.');
+    }
+
+    function parseInsert(query) {
+      const regex = /insert\s+into\s+pelanggan\s*\(([^)]+)\)\s*values\s*\(([^)]+)\)\s*;?$/i;
+      const match = query.match(regex);
+      if (!match) throw new Error('Format INSERT tidak valid.');
+
+      const columns = match[1].split(',').map(c => c.trim().toLowerCase());
+      const values = match[2]
+        .split(/,(?=(?:[^']*'[^']*')*[^']*$)/)
+        .map(v => v.trim().replace(/^'(.*)'$/, '$1'));
+
+      if (columns.length !== values.length) {
+        throw new Error('Jumlah kolom dan nilai pada INSERT tidak sama.');
+      }
+
+      const newData = {};
+      columns.forEach((col, i) => newData[col] = values[i]);
+
+      if (!newData.id || !newData.nama || !newData.alamat || !newData.email) {
+        throw new Error('INSERT harus berisi id, nama, alamat, dan email.');
+      }
+
+      const exists = pelanggan.find(item => item.id.toLowerCase() === newData.id.toLowerCase());
+      if (exists) {
+        throw new Error(`ID ${newData.id} sudah ada.`);
+      }
+
+      pelanggan.push(newData);
+      renderTable(pelanggan);
+      showMessage(`1 data berhasil ditambahkan dengan ID ${newData.id}.`);
+    }
+
+    function parseUpdate(query) {
+      const regex = /update\s+pelanggan\s+set\s+(.+)\s+where\s+id\s*=\s*'([^']+)'\s*;?$/i;
+      const match = query.match(regex);
+      if (!match) throw new Error('Format UPDATE tidak valid.');
+
+      const setPart = match[1];
+      const targetId = match[2];
+
+      const row = pelanggan.find(item => item.id.toLowerCase() === targetId.toLowerCase());
+      if (!row) {
+        throw new Error(`Data dengan ID ${targetId} tidak ditemukan.`);
+      }
+
+      const assignments = setPart.split(/,(?=(?:[^']*'[^']*')*[^']*$)/);
+      assignments.forEach(assign => {
+        const parts = assign.match(/(id|nama|alamat|email)\s*=\s*'([^']*)'/i);
+        if (!parts) throw new Error(`Bagian SET tidak valid: ${assign}`);
+
+        const key = parts[1].toLowerCase();
+        const value = parts[2];
+
+        if (key === 'id') {
+          const duplicate = pelanggan.find(item => item.id.toLowerCase() === value.toLowerCase() && item !== row);
+          if (duplicate) {
+            throw new Error(`ID ${value} sudah dipakai data lain.`);
+          }
+        }
+
+        row[key] = value;
+      });
+
+      renderTable(pelanggan);
+      showMessage(`Data dengan ID ${targetId} berhasil diperbarui.`);
+    }
+
+    function parseDelete(query) {
+      const regex = /delete\s+from\s+pelanggan\s+where\s+id\s*=\s*'([^']+)'\s*;?$/i;
+      const match = query.match(regex);
+      if (!match) throw new Error('Format DELETE tidak valid.');
+
+      const targetId = match[1];
+      const index = pelanggan.findIndex(item => item.id.toLowerCase() === targetId.toLowerCase());
+
+      if (index === -1) {
+        throw new Error(`Data dengan ID ${targetId} tidak ditemukan.`);
+      }
+
+      pelanggan.splice(index, 1);
+      renderTable(pelanggan);
+      showMessage(`Data dengan ID ${targetId} berhasil dihapus.`);
+    }
+
+    function parseSelect(query) {
+      const regex = /^select\s+\*\s+from\s+pelanggan\s*;?$/i;
+      if (!regex.test(query)) {
+        throw new Error('Saat ini SELECT yang didukung hanya: SELECT * FROM pelanggan;');
+      }
+
+      renderTable(pelanggan);
+      showMessage(`Menampilkan ${pelanggan.length} data pelanggan.`);
+    }
+
+    function runQuery() {
+      clearMessage();
+      const query = document.getElementById('queryInput').value.trim();
+
+      try {
+        if (!query) throw new Error('Query tidak boleh kosong.');
+
+        const normalized = query.toLowerCase();
+
+        if (normalized.startsWith('select')) {
+          parseSelect(query);
+        } else if (normalized.startsWith('insert')) {
+          parseInsert(query);
+        } else if (normalized.startsWith('update')) {
+          parseUpdate(query);
+        } else if (normalized.startsWith('delete')) {
+          parseDelete(query);
+        } else {
+          throw new Error('Query yang didukung hanya SELECT, INSERT, UPDATE, dan DELETE.');
+        }
+      } catch (error) {
+        showMessage(error.message, 'error');
+      }
+    }
+
+    renderTable(pelanggan);
+  </script>
+</body>
+</html>
